@@ -1,5 +1,6 @@
 #include "engine_compatibility.h"
 #include "follower_dialogue.h"
+#include "form_cache.h"
 #include "formation_controller.h"
 #include "package_control.h"
 #include "travel_space.h"
@@ -47,9 +48,9 @@ namespace Wayfarer
     void FormationController::SyncFollowerDialogue(RE::Actor& actor)
     {
         auto* data = RE::TESDataHandler::GetSingleton();
-        auto* faction =
-            data ? data->LookupForm<RE::TESFaction>(0x880, Settings::GetSingleton().Get().pluginName)
-                 : nullptr;
+        auto* faction = data ? Wayfarer::FormCache::LookupForm<RE::TESFaction>(
+                                   0x880, Settings::GetSingleton().Get().pluginName)
+                             : nullptr;
         if (!faction) {
             return;
         }

@@ -1,6 +1,7 @@
 #include "Plugin.h"
 #include "WayfarerAPI.h"
 #include "command_gesture.h"
+#include "form_cache.h"
 #include "formation_controller.h"
 #include "hand_holding.h"
 #include "input_handler.h"
@@ -111,6 +112,7 @@ namespace
             Wayfarer::InputHandler::Register();
             break;
         case SKSE::MessagingInterface::kDataLoaded:
+            Wayfarer::FormCache::OnDataLoaded();
             Wayfarer::FormationController::GetSingleton().Initialize();
             Wayfarer::TravelSpeed::Install();
             Wayfarer::Menu::Register();

@@ -1,3 +1,4 @@
+#include "form_cache.h"
 #include "formation_controller.h"
 
 namespace Wayfarer
@@ -8,8 +9,8 @@ namespace Wayfarer
         auto* data = RE::TESDataHandler::GetSingleton();
         for (int slot = 0; slot < PARTY_CAPACITY; ++slot) {
             auto*& gate = movementGates[slot];
-            gate = data ? data->LookupForm<RE::TESGlobal>(MovementGlobalLocal(slot),
-                                                          Settings::GetSingleton().Get().pluginName)
+            gate = data ? Wayfarer::FormCache::LookupForm<RE::TESGlobal>(
+                              MovementGlobalLocal(slot), Settings::GetSingleton().Get().pluginName)
                         : nullptr;
             if (gate) {
                 gate->value = 0;
@@ -19,9 +20,9 @@ namespace Wayfarer
             }
             for (const auto id : {PackageLocal(slot), SandboxPackageLocal(slot), SocialPackageLocal(slot),
                                   PosePackageLocal(slot), SeatPackageLocal(slot), GatherPackageLocal(slot)}) {
-                auto* package =
-                    data ? data->LookupForm<RE::TESPackage>(id, Settings::GetSingleton().Get().pluginName)
-                         : nullptr;
+                auto* package = data ? Wayfarer::FormCache::LookupForm<RE::TESPackage>(
+                                           id, Settings::GetSingleton().Get().pluginName)
+                                     : nullptr;
                 auto* item = package ? package->packConditions.head : nullptr;
                 if (!item ||
                     item->data.functionData.function.get() !=
@@ -55,8 +56,8 @@ namespace Wayfarer
         }
         for (const auto local : {PackageLocal(slot), SandboxPackageLocal(slot), SocialPackageLocal(slot),
                                  PosePackageLocal(slot), SeatPackageLocal(slot), GatherPackageLocal(slot)}) {
-            if (current ==
-                data->LookupForm<RE::TESPackage>(local, Settings::GetSingleton().Get().pluginName)) {
+            if (current == Wayfarer::FormCache::LookupForm<RE::TESPackage>(
+                               local, Settings::GetSingleton().Get().pluginName)) {
                 return true;
             }
         }
@@ -178,7 +179,7 @@ namespace Wayfarer
         // IDs verified against the local NFF ESP; missing quests are optional.
         for (const auto id : {0xC44F6u, 0xC9434u, 0xF84CDu, 0xFAC6Eu, 0x133C9Du, 0x15DE5Du, 0x257FA4u,
                               0x523EA0u, 0x537BE1u, 0x241AF5u}) {
-            auto* quest = data->LookupForm<RE::TESQuest>(id, "nwsFollowerFramework.esp");
+            auto* quest = Wayfarer::FormCache::LookupForm<RE::TESQuest>(id, "nwsFollowerFramework.esp");
             if (!quest || !quest->IsRunning()) {
                 continue;
             }
@@ -201,7 +202,7 @@ namespace Wayfarer
         // Ordinary follow/default/automatic sandbox are shareable. Heal, loot,
         // flee, horse, home and task packages retain NFF control.
         for (const auto id : {0x47147Bu, 0x4FECA0u, 0x3A64A7u, 0x19664u}) {
-            if (current == data->LookupForm<RE::TESPackage>(id, "nwsFollowerFramework.esp")) {
+            if (current == Wayfarer::FormCache::LookupForm<RE::TESPackage>(id, "nwsFollowerFramework.esp")) {
                 return true;
             }
         }
