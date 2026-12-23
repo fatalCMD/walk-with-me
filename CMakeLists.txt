@@ -56,6 +56,7 @@ set(WAYFARER_SOURCES
     src/input_handler.cpp
     src/papyrus_bridge.cpp
     src/config.cpp
+    src/form_cache.cpp
     src/plugin.cpp
 )
 

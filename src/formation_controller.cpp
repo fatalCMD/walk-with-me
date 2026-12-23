@@ -5,6 +5,7 @@
 #include "engine_compatibility.h"
 #include "fight_with_me.h"
 #include "follower_eligibility.h"
+#include "form_cache.h"
 #include "gesture_head_tracking.h"
 #include "hand_hold_locomotion.h"
 #include "hand_holding.h"
@@ -53,9 +54,9 @@ namespace
             return found->second;
         }
         auto* data = RE::TESDataHandler::GetSingleton();
-        auto* global =
-            data ? data->LookupForm<RE::TESGlobal>(a_local, Wayfarer::Settings::GetSingleton().Get().pluginName)
-                 : nullptr;
+        auto* global = data ? Wayfarer::FormCache::LookupForm<RE::TESGlobal>(
+                                  a_local, Wayfarer::Settings::GetSingleton().Get().pluginName)
+                            : nullptr;
         if (global) {
             cache.emplace(a_local, global);
         }
@@ -92,7 +93,7 @@ namespace
     // full interval to park it again first.
     bool RestartFrameworkWarpCount()
     {
-        auto* quest = RE::TESDataHandler::GetSingleton()->LookupForm<RE::TESQuest>(NFF_SANDBOX_QUEST, NFF_PLUGIN);
+        auto* quest = Wayfarer::FormCache::LookupForm<RE::TESQuest>(NFF_SANDBOX_QUEST, NFF_PLUGIN);
         auto* vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
         auto* policy = vm ? vm->GetObjectHandlePolicy() : nullptr;
         if (!quest || !policy) {
@@ -387,7 +388,7 @@ namespace
         auto* location = player.GetCurrentLocation();
         for (int depth = 0; data && location && depth < 32; ++depth, location = location->parentLoc) {
             for (const auto& place : places) {
-                if (location == data->LookupForm<RE::BGSLocation>(place.id, place.file)) {
+                if (location == Wayfarer::FormCache::LookupForm<RE::BGSLocation>(place.id, place.file)) {
                     return place.name;
                 }
             }
@@ -477,7 +478,7 @@ namespace Wayfarer
                        [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
         auto* faction = RE::TESForm::LookupByID<RE::TESFaction>(CURRENT_FOLLOWER_FACTION);
         return RecruitmentRejection(
-            {data && data->LookupModByName("nwsFollowerFramework.esp"), IsNFFFollower(actor),
+            {data && Wayfarer::FormCache::LookupMod("nwsFollowerFramework.esp"), IsNFFFollower(actor),
              KnownCustomFollower(plugin, base ? base->GetFormID() & 0xFFFFFF : 0), actor.IsPlayerTeammate(),
              Engine::FactionRank(actor, faction),
              actor.AsActorValueOwner()->GetActorValue(RE::ActorValue::kWaitingForPlayer)},
@@ -699,7 +700,7 @@ namespace Wayfarer
                     bool continueTravel = false;
                     if (handEnabled && !sandbox.active && approach.actor == id && approach.handoffTravel) {
                         auto* alias = GetRefAlias(EnsureQuest(), FollowerAlias(follower.slot));
-                        auto* package = RE::TESDataHandler::GetSingleton()->LookupForm<RE::TESPackage>(
+                        auto* package = Wayfarer::FormCache::LookupForm<RE::TESPackage>(
                             PackageLocal(follower.slot), settings.pluginName);
                         continueTravel = HandHolding::ContinueHandoffTravel(
                             true, follower.travelActive, alias && alias->GetReference() == actor.get(),
@@ -1893,7 +1894,8 @@ namespace Wayfarer
         // NFF leaves its own looters alone, and so does its stand-in.
         if (auto* data = RE::TESDataHandler::GetSingleton(); data && actor.GetCurrentPackage()) {
             for (const auto loot : NFF_LOOT_PACKAGES) {
-                if (actor.GetCurrentPackage() == data->LookupForm<RE::TESPackage>(loot, NFF_PLUGIN)) {
+                if (actor.GetCurrentPackage() ==
+                    Wayfarer::FormCache::LookupForm<RE::TESPackage>(loot, NFF_PLUGIN)) {
                     return "looting for NFF";
                 }
             }
@@ -2286,8 +2288,10 @@ namespace Wayfarer
             return; // NFF's menu may be showing the player's value; park again afterwards.
         }
         auto* data = RE::TESDataHandler::GetSingleton();
-        auto* interval = data ? data->LookupForm<RE::TESGlobal>(NFF_WARP_INTERVAL, NFF_PLUGIN) : nullptr;
-        auto* allowed = data ? data->LookupForm<RE::TESGlobal>(NFF_WARP_ENABLED, NFF_PLUGIN) : nullptr;
+        auto* interval =
+            data ? Wayfarer::FormCache::LookupForm<RE::TESGlobal>(NFF_WARP_INTERVAL, NFF_PLUGIN) : nullptr;
+        auto* allowed =
+            data ? Wayfarer::FormCache::LookupForm<RE::TESGlobal>(NFF_WARP_ENABLED, NFF_PLUGIN) : nullptr;
         const auto& settings = Settings::GetSingleton().Get();
         const bool owns =
             OwnsFrameworkCatchup(interval && allowed, allowed && allowed->value == 1.0F,
@@ -2318,7 +2322,8 @@ namespace Wayfarer
     {
         std::lock_guard lock(stateMutex);
         auto* data = RE::TESDataHandler::GetSingleton();
-        auto* interval = data ? data->LookupForm<RE::TESGlobal>(NFF_WARP_INTERVAL, NFF_PLUGIN) : nullptr;
+        auto* interval =
+            data ? Wayfarer::FormCache::LookupForm<RE::TESGlobal>(NFF_WARP_INTERVAL, NFF_PLUGIN) : nullptr;
         if (!interval) {
             return;
         }
@@ -2364,10 +2369,13 @@ namespace Wayfarer
         // NFF's own sandbox keeps its group within nwsSandboxRange of a marker that trails the
         // player by up to 1024 units, and NFF never teleports a relaxing group.
         auto* data = RE::TESDataHandler::GetSingleton();
-        auto* nffSandbox = frameworkCatchup && data
-                               ? data->LookupForm<RE::TESPackage>(NFF_SANDBOX_PACKAGE, NFF_PLUGIN)
-                               : nullptr;
-        auto* nffRange = nffSandbox ? data->LookupForm<RE::TESGlobal>(NFF_SANDBOX_RANGE, NFF_PLUGIN) : nullptr;
+        auto* nffSandbox =
+            frameworkCatchup && data
+                ? Wayfarer::FormCache::LookupForm<RE::TESPackage>(NFF_SANDBOX_PACKAGE, NFF_PLUGIN)
+                : nullptr;
+        auto* nffRange = nffSandbox
+                             ? Wayfarer::FormCache::LookupForm<RE::TESGlobal>(NFF_SANDBOX_RANGE, NFF_PLUGIN)
+                             : nullptr;
         const float nffRoaming =
             std::max(settings.teleportDistance, (nffRange ? nffRange->value : 2048.0F) + 1024.0F);
         const auto pos = PlayerGround(player);
@@ -2620,8 +2628,8 @@ namespace Wayfarer
             return true;
         }
         auto* data = RE::TESDataHandler::GetSingleton();
-        auto* package = data ? data->LookupForm<RE::TESPackage>(PackageLocal(f.slot),
-                                                                Settings::GetSingleton().Get().pluginName)
+        auto* package = data ? Wayfarer::FormCache::LookupForm<RE::TESPackage>(
+                                   PackageLocal(f.slot), Settings::GetSingleton().Get().pluginName)
                              : nullptr;
         auto* custom = package ? skyrim_cast<RE::TESCustomPackageData*>(package->data) : nullptr;
         if (custom && custom->data.data && custom->data.uids) {
@@ -2658,8 +2666,8 @@ namespace Wayfarer
             ReleaseTravel(f, &actor);
             return;
         }
-        auto* package = RE::TESDataHandler::GetSingleton()->LookupForm<RE::TESPackage>(PackageLocal(f.slot),
-                                                                                       settings.pluginName);
+        auto* package =
+            Wayfarer::FormCache::LookupForm<RE::TESPackage>(PackageLocal(f.slot), settings.pluginName);
         if (!package) {
             ReleaseTravel(f, &actor);
             return;
@@ -3162,7 +3170,7 @@ namespace Wayfarer
         auto* data = RE::TESDataHandler::GetSingleton();
         const auto& plugin = Settings::GetSingleton().Get().pluginName;
         if (pose.kind) {
-            auto* package = data->LookupForm<RE::TESPackage>(
+            auto* package = Wayfarer::FormCache::LookupForm<RE::TESPackage>(
                 pose.kind == 2 ? SeatPackageLocal(f.slot) : PosePackageLocal(f.slot), plugin);
             bool ready = actor.GetCurrentPackage() == package;
             if (pose.kind == 2) {
@@ -3203,7 +3211,7 @@ namespace Wayfarer
             return;
         }
         if (actor.GetCurrentPackage() !=
-            data->LookupForm<RE::TESPackage>(SandboxPackageLocal(f.slot), plugin)) {
+            Wayfarer::FormCache::LookupForm<RE::TESPackage>(SandboxPackageLocal(f.slot), plugin)) {
             return;
         }
         RE::NiPoint3 velocity{};
@@ -3289,9 +3297,9 @@ namespace Wayfarer
                 }
             }
         }
-        if (!data->LookupForm<RE::TESGlobal>(PoseGlobalLocal(f.slot), plugin) ||
-            !data->LookupForm<RE::TESPackage>(kind == 2 ? SeatPackageLocal(f.slot) : PosePackageLocal(f.slot),
-                                              plugin)) {
+        if (!Wayfarer::FormCache::LookupForm<RE::TESGlobal>(PoseGlobalLocal(f.slot), plugin) ||
+            !Wayfarer::FormCache::LookupForm<RE::TESPackage>(
+                kind == 2 ? SeatPackageLocal(f.slot) : PosePackageLocal(f.slot), plugin)) {
             return;
         }
         if (kind != 2 && f.activity == RestActivity::Ground) {
@@ -3331,7 +3339,7 @@ namespace Wayfarer
             if (f.awarenessActive) {
                 SetSocialFlag(f.slot, f.awarenessPreviousPhase);
                 if (auto actor = f.handle.get(); actor && !actor->GetCurrentScene() && !IsSpeaking(*actor)) {
-                    auto* stroll = RE::TESDataHandler::GetSingleton()->LookupForm<RE::TESPackage>(
+                    auto* stroll = Wayfarer::FormCache::LookupForm<RE::TESPackage>(
                         0x870 + f.slot, Settings::GetSingleton().Get().pluginName);
                     if (actor->GetCurrentPackage() == stroll) {
                         actor->EvaluatePackage(false, true);
@@ -3392,8 +3400,8 @@ namespace Wayfarer
                 else if (f.awarenessTime >= 15 && !actor->GetCurrentScene() && !IsSpeaking(*actor)) {
                     SetSocialFlag(f.slot, f.awarenessPreviousPhase);
                     f.awarenessActive = f.awarenessWalking = false;
-                    auto* stroll = RE::TESDataHandler::GetSingleton()->LookupForm<RE::TESPackage>(
-                        0x870 + f.slot, settings.pluginName);
+                    auto* stroll =
+                        Wayfarer::FormCache::LookupForm<RE::TESPackage>(0x870 + f.slot, settings.pluginName);
                     if (actor->GetCurrentPackage() == stroll) {
                         actor->EvaluatePackage(false, true);
                     }
@@ -3444,9 +3452,12 @@ namespace Wayfarer
             }
             auto* data = RE::TESDataHandler::GetSingleton();
             auto* current = actor->GetCurrentPackage();
-            auto* travel = data->LookupForm<RE::TESPackage>(PackageLocal(f.slot), settings.pluginName);
-            auto* rest = data->LookupForm<RE::TESPackage>(SandboxPackageLocal(f.slot), settings.pluginName);
-            auto* stroll = data->LookupForm<RE::TESPackage>(0x870 + f.slot, settings.pluginName);
+            auto* travel =
+                Wayfarer::FormCache::LookupForm<RE::TESPackage>(PackageLocal(f.slot), settings.pluginName);
+            auto* rest = Wayfarer::FormCache::LookupForm<RE::TESPackage>(SandboxPackageLocal(f.slot),
+                                                                         settings.pluginName);
+            auto* stroll =
+                Wayfarer::FormCache::LookupForm<RE::TESPackage>(0x870 + f.slot, settings.pluginName);
             if ((current != travel && current != rest) || !stroll) {
                 continue;
             }
@@ -3517,11 +3528,11 @@ namespace Wayfarer
                     continue;
                 }
                 auto* current = actor->GetCurrentPackage();
-                auto* expected = RE::TESDataHandler::GetSingleton()->LookupForm<RE::TESPackage>(
+                auto* expected = Wayfarer::FormCache::LookupForm<RE::TESPackage>(
                     id == lookout.actor ? PosePackageLocal(f.slot) : SandboxPackageLocal(f.slot),
                     settings.pluginName);
-                auto* native = RE::TESDataHandler::GetSingleton()->LookupForm<RE::TESPackage>(
-                    SandboxPackageLocal(f.slot), settings.pluginName);
+                auto* native = Wayfarer::FormCache::LookupForm<RE::TESPackage>(SandboxPackageLocal(f.slot),
+                                                                               settings.pluginName);
                 if (current != expected && !(id == lookout.actor && current == native)) {
                     continue;
                 }
@@ -4009,7 +4020,7 @@ namespace Wayfarer
 
     void FormationController::BeginRestWalk(ManagedFollower& f, float budget)
     {
-        if (auto* stroll = RE::TESDataHandler::GetSingleton()->LookupForm<RE::TESPackage>(
+        if (auto* stroll = Wayfarer::FormCache::LookupForm<RE::TESPackage>(
                 0x870 + f.slot, Settings::GetSingleton().Get().pluginName)) {
             stroll->packData.packFlags.set(RE::PACKAGE_DATA::GeneralFlag::kPreferredSpeed);
             stroll->packData.maxSpeed = RE::PACKAGE_DATA::PreferredSpeed::kWalk;
@@ -4033,8 +4044,9 @@ namespace Wayfarer
                           IsSpeaking(actor);
         const auto& settings = Settings::GetSingleton().Get();
         auto* data = RE::TESDataHandler::GetSingleton();
-        auto* native = data->LookupForm<RE::TESPackage>(SandboxPackageLocal(f.slot), settings.pluginName);
-        auto* stroll = data->LookupForm<RE::TESPackage>(0x870 + f.slot, settings.pluginName);
+        auto* native =
+            Wayfarer::FormCache::LookupForm<RE::TESPackage>(SandboxPackageLocal(f.slot), settings.pluginName);
+        auto* stroll = Wayfarer::FormCache::LookupForm<RE::TESPackage>(0x870 + f.slot, settings.pluginName);
         if (recovery.walking) {
             if (f.socialWalk) {
                 // UpdateSocial ends this walk on arrival; only a stall or interruption ends it here.
@@ -4186,8 +4198,8 @@ namespace Wayfarer
         f.recoveryReleasePending = false;
         const auto& settings = Settings::GetSingleton().Get();
         auto* quest = EnsureQuest();
-        auto* package = RE::TESDataHandler::GetSingleton()->LookupForm<RE::TESPackage>(
-            SandboxPackageLocal(f.slot), settings.pluginName);
+        auto* package =
+            Wayfarer::FormCache::LookupForm<RE::TESPackage>(SandboxPackageLocal(f.slot), settings.pluginName);
         if (!quest || !quest->IsRunning() || !package) {
             ReleaseTravel(f, &actor);
             return;
@@ -4268,7 +4280,7 @@ namespace Wayfarer
             f.feature == AreaFeature::Fire && Distance2D(actor.GetPosition(), f.featurePoint) < 420.0F;
         const int meals = NativeMeals(PlaceFor(actor), context, atFire, IsRelaxing(), settings.sandbox) ? 1 : 0;
         if (f.mealsState != meals) {
-            auto* source = RE::TESDataHandler::GetSingleton()->LookupForm<RE::TESPackage>(
+            auto* source = Wayfarer::FormCache::LookupForm<RE::TESPackage>(
                 meals ? SocialPackageLocal(f.slot) : PosePackageLocal(f.slot), settings.pluginName);
             auto* destination = BoolInput(package, 1);
             auto* value = BoolInput(source, meals ? 4 : 1);
@@ -4295,21 +4307,21 @@ namespace Wayfarer
         SetSocialFlag(f.slot, f.socialPhase);
         auto* activePackage = package;
         if (f.restRecovery.walking) {
-            activePackage = RE::TESDataHandler::GetSingleton()->LookupForm<RE::TESPackage>(
-                0x870 + f.slot, settings.pluginName);
+            activePackage =
+                Wayfarer::FormCache::LookupForm<RE::TESPackage>(0x870 + f.slot, settings.pluginName);
         }
         else if (f.socialHold) {
-            activePackage = RE::TESDataHandler::GetSingleton()->LookupForm<RE::TESPackage>(
-                SocialPackageLocal(f.slot), settings.pluginName);
+            activePackage = Wayfarer::FormCache::LookupForm<RE::TESPackage>(SocialPackageLocal(f.slot),
+                                                                            settings.pluginName);
         }
         if (f.restPose.kind) {
-            activePackage = RE::TESDataHandler::GetSingleton()->LookupForm<RE::TESPackage>(
+            activePackage = Wayfarer::FormCache::LookupForm<RE::TESPackage>(
                 f.restPose.kind == 2 ? SeatPackageLocal(f.slot) : PosePackageLocal(f.slot),
                 settings.pluginName);
         }
         else if (lookout.actor == actor.GetFormID()) {
-            activePackage = RE::TESDataHandler::GetSingleton()->LookupForm<RE::TESPackage>(
-                PosePackageLocal(f.slot), settings.pluginName);
+            activePackage = Wayfarer::FormCache::LookupForm<RE::TESPackage>(PosePackageLocal(f.slot),
+                                                                            settings.pluginName);
         }
         f.sandboxRefresh += dt;
         if (entering) {
@@ -4326,9 +4338,9 @@ namespace Wayfarer
         const bool ownPoseTransition =
             previousPose != f.restPose.kind && previousPose != 0 &&
             actor.GetCurrentPackage() ==
-                RE::TESDataHandler::GetSingleton()->LookupForm<RE::TESPackage>(
-                    previousPose == 2 ? SeatPackageLocal(f.slot) : PosePackageLocal(f.slot),
-                    settings.pluginName);
+                Wayfarer::FormCache::LookupForm<RE::TESPackage>(previousPose == 2 ? SeatPackageLocal(f.slot)
+                                                                                  : PosePackageLocal(f.slot),
+                                                                settings.pluginName);
         if (alias && alias->GetReference() == &actor && !IsSpeaking(actor) && !actor.GetCurrentScene() &&
             (!nativeBusy || ownPoseTransition) &&
             (entering || previousPose != f.restPose.kind || previouslyWalking != f.restRecovery.walking ||
@@ -4403,8 +4415,8 @@ namespace Wayfarer
         if (!questCache) {
             auto* data = RE::TESDataHandler::GetSingleton();
             if (data) {
-                questCache = data->LookupForm<RE::TESQuest>(WAYFARER_QUEST_LOCAL_ID,
-                                                            Settings::GetSingleton().Get().pluginName);
+                questCache = Wayfarer::FormCache::LookupForm<RE::TESQuest>(
+                    WAYFARER_QUEST_LOCAL_ID, Settings::GetSingleton().Get().pluginName);
             }
         }
         if (!questCache) {
@@ -4539,7 +4551,7 @@ namespace Wayfarer
                 }
                 else if (follower.restPose.kind == 1 && !follower.restPose.started &&
                          !follower.restIdleRequested) {
-                    auto* pose = RE::TESDataHandler::GetSingleton()->LookupForm<RE::TESPackage>(
+                    auto* pose = Wayfarer::FormCache::LookupForm<RE::TESPackage>(
                         PosePackageLocal(slot), Settings::GetSingleton().Get().pluginName);
                     needed |= actor->GetCurrentPackage() == pose;
                 }
@@ -4737,9 +4749,11 @@ namespace Wayfarer
         }
         auto* data = RE::TESDataHandler::GetSingleton();
         const auto& plugin = Settings::GetSingleton().Get().pluginName;
-        auto* package = data->LookupForm<RE::TESPackage>(SandboxPackageLocal(it->second.slot), plugin);
-        auto* conversation = data->LookupForm<RE::TESPackage>(SocialPackageLocal(it->second.slot), plugin);
-        auto* stroll = data->LookupForm<RE::TESPackage>(0x870 + it->second.slot, plugin);
+        auto* package =
+            Wayfarer::FormCache::LookupForm<RE::TESPackage>(SandboxPackageLocal(it->second.slot), plugin);
+        auto* conversation =
+            Wayfarer::FormCache::LookupForm<RE::TESPackage>(SocialPackageLocal(it->second.slot), plugin);
+        auto* stroll = Wayfarer::FormCache::LookupForm<RE::TESPackage>(0x870 + it->second.slot, plugin);
         auto* current = actor.GetCurrentPackage();
         if (current != package && !(social.Holds(actor.GetFormID()) && current == conversation) &&
             !(walkingOver && current == stroll)) {
@@ -4781,7 +4795,7 @@ namespace Wayfarer
             }
             return nullptr;
         }
-        auto* package = RE::TESDataHandler::GetSingleton()->LookupForm<RE::TESPackage>(
+        auto* package = Wayfarer::FormCache::LookupForm<RE::TESPackage>(
             PosePackageLocal(slot), Settings::GetSingleton().Get().pluginName);
         if (f.restPose.kind != 1 || f.restPose.started || f.restIdleRequested ||
             actor->GetCurrentPackage() != package) {
@@ -4814,7 +4828,7 @@ namespace Wayfarer
             RestIdleID(f.activity) != idle->GetFormID()) {
             return;
         }
-        auto* package = RE::TESDataHandler::GetSingleton()->LookupForm<RE::TESPackage>(
+        auto* package = Wayfarer::FormCache::LookupForm<RE::TESPackage>(
             PosePackageLocal(slot), Settings::GetSingleton().Get().pluginName);
         if (actor->GetCurrentPackage() != package || actor->IsInCombat() || actor->GetCurrentScene()) {
             return;
@@ -5304,8 +5318,8 @@ namespace Wayfarer
         }
         auto anchor = markerPool[static_cast<std::size_t>(f.slot)].get();
         const auto& settings = Settings::GetSingleton().Get();
-        if (!anchor || !RE::TESDataHandler::GetSingleton()->LookupForm<RE::TESPackage>(0x870 + f.slot,
-                                                                                         settings.pluginName)) {
+        if (!anchor ||
+            !Wayfarer::FormCache::LookupForm<RE::TESPackage>(0x870 + f.slot, settings.pluginName)) {
             return false;
         }
         const auto origin = walker->GetPosition();
@@ -5499,9 +5513,9 @@ namespace Wayfarer
                 }
             }
         }
-        auto* package = RE::TESDataHandler::GetSingleton()->LookupForm<RE::TESPackage>(
+        auto* package = Wayfarer::FormCache::LookupForm<RE::TESPackage>(
             SandboxPackageLocal(slot), Settings::GetSingleton().Get().pluginName);
-        auto* conversation = RE::TESDataHandler::GetSingleton()->LookupForm<RE::TESPackage>(
+        auto* conversation = Wayfarer::FormCache::LookupForm<RE::TESPackage>(
             SocialPackageLocal(slot), Settings::GetSingleton().Get().pluginName);
         if (found == managed.end() ||
             (actor->GetCurrentPackage() != package && actor->GetCurrentPackage() != conversation)) {
@@ -5618,7 +5632,7 @@ namespace Wayfarer
     bool FormationController::IsNFFFollower(RE::Actor& actor)
     {
         auto* data = RE::TESDataHandler::GetSingleton();
-        if (!data || !data->LookupModByName("nwsFollowerFramework.esp")) {
+        if (!data || !Wayfarer::FormCache::LookupMod("nwsFollowerFramework.esp")) {
             return false;
         }
         auto* quest = RE::TESForm::LookupByID<RE::TESQuest>(0x750BA);
@@ -6085,10 +6099,10 @@ namespace Wayfarer
     {
         const auto& settings = Settings::GetSingleton().Get();
         auto* quest = EnsureQuest();
-        auto* package = quest && quest->IsRunning()
-                            ? RE::TESDataHandler::GetSingleton()->LookupForm<RE::TESPackage>(
-                                  PackageLocal(f.slot), settings.pluginName)
-                            : nullptr;
+        auto* package =
+            quest && quest->IsRunning()
+                ? Wayfarer::FormCache::LookupForm<RE::TESPackage>(PackageLocal(f.slot), settings.pluginName)
+                : nullptr;
         auto* marker = package ? EnsureMarker(f, player) : nullptr;
         if (!marker) {
             return false;
@@ -6493,10 +6507,9 @@ namespace Wayfarer
             if (end == Pathfinder::End::None) {
                 // Borrow the slot's own travel package, as loot scouting does: its marker runs ahead.
                 auto* quest = EnsureQuest();
-                auto* package = quest && quest->IsRunning()
-                                    ? RE::TESDataHandler::GetSingleton()->LookupForm<RE::TESPackage>(
-                                          PackageLocal(f.slot), settings.pluginName)
-                                    : nullptr;
+                auto* package = quest && quest->IsRunning() ? Wayfarer::FormCache::LookupForm<RE::TESPackage>(
+                                                                  PackageLocal(f.slot), settings.pluginName)
+                                                            : nullptr;
                 auto* marker = package ? EnsureMarker(f, player) : nullptr;
                 if (!marker) {
                     end = Pathfinder::End::Interrupted;
@@ -6612,7 +6625,7 @@ namespace Wayfarer
         view.sandboxActive = sandbox.active;
         view.sandboxRadius = sandbox.radius;
         auto* data = RE::TESDataHandler::GetSingleton();
-        view.nffInstalled = data && data->LookupModByName("nwsFollowerFramework.esp");
+        view.nffInstalled = data && Wayfarer::FormCache::LookupMod("nwsFollowerFramework.esp");
         auto* player = RE::PlayerCharacter::GetSingleton();
         auto* ui = RE::UI::GetSingleton();
         view.inGame = initialized && player && player->Is3DLoaded() && player->GetParentCell() && ui &&

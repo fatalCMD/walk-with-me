@@ -1,6 +1,7 @@
 #include "command_gesture.h"
 #include "SKSEMenuFramework.h"
 #include "config.h"
+#include "form_cache.h"
 #include "gesture_head_tracking.h"
 #include "gesture_playback.h"
 #include "gesture_profile.h"
@@ -20,7 +21,8 @@ namespace Wayfarer::CommandGesture
         RE::TESGlobal* Trigger()
         {
             auto* data = RE::TESDataHandler::GetSingleton();
-            return data ? data->LookupForm<RE::TESGlobal>(0x802, "FirstPersonInteractions.esp") : nullptr;
+            return data ? Wayfarer::FormCache::LookupForm<RE::TESGlobal>(0x802, "FirstPersonInteractions.esp")
+                        : nullptr;
         }
         bool SignalAssetsAvailable(Profile profile)
         {

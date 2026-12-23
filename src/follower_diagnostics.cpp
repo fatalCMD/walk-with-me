@@ -1,5 +1,6 @@
 #include "engine_compatibility.h"
 #include "follower_diagnostic_log.h"
+#include "form_cache.h"
 #include "formation_controller.h"
 #include "hand_holding.h"
 
@@ -46,8 +47,8 @@ namespace Wayfarer
         actor.GetLinearVelocity(velocity);
         auto* current = actor.GetCurrentPackage();
         auto* data = RE::TESDataHandler::GetSingleton();
-        auto* expected = data ? data->LookupForm<RE::TESPackage>(PackageLocal(f.slot),
-                                                                 Settings::GetSingleton().Get().pluginName)
+        auto* expected = data ? Wayfarer::FormCache::LookupForm<RE::TESPackage>(
+                                    PackageLocal(f.slot), Settings::GetSingleton().Get().pluginName)
                               : nullptr;
         auto* alias = GetRefAlias(questCache, FollowerAlias(f.slot));
         auto* ref = alias ? alias->GetReference() : nullptr;

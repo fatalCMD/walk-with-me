@@ -1,4 +1,5 @@
 #include "travel_speed.h"
+#include "form_cache.h"
 #include "hand_holding.h"
 #include <bit>
 
@@ -11,13 +12,15 @@ namespace Wayfarer
             return;
         }
         for (std::uint32_t slot = 0; slot < packages.size(); ++slot) {
-            auto* package = data->LookupForm<RE::TESPackage>(PackageLocal(slot), "Wayfarer.esp");
+            auto* package =
+                Wayfarer::FormCache::LookupForm<RE::TESPackage>(PackageLocal(slot), "Wayfarer.esp");
             if (!package) {
                 logger::error("[Speed] Missing travel package; speed adjustment disabled");
                 return;
             }
             packages[slot] = package->GetFormID();
-            auto* sandbox = data->LookupForm<RE::TESPackage>(SandboxPackageLocal(slot), "Wayfarer.esp");
+            auto* sandbox =
+                Wayfarer::FormCache::LookupForm<RE::TESPackage>(SandboxPackageLocal(slot), "Wayfarer.esp");
             if (!sandbox) {
                 logger::error("[Speed] Missing sandbox package");
                 return;
